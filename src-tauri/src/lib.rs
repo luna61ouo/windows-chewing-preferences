@@ -25,7 +25,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let hide_main = std::env::args().any(|arg| {
-                ["/about", "--about", "chewing-preferences://about/"].contains(&arg.as_str())
+                ["/about", "--about", "chewing-preferences://about/", "luna-ime-preferences://about/", "luna-ime-preferences://about"].contains(&arg.as_str())
             });
             let file_menu = SubmenuBuilder::new(app, "檔案")
                 .text("reset", "復原初始設定")
@@ -33,7 +33,7 @@ pub fn run() {
                 .text("export", "匯出設定檔...")
                 .build()?;
             let about_menu = SubmenuBuilder::new(app, "關於")
-                .text("about", "關於新酷音輸入法")
+                .text("about", "關於露娜輸入法")
                 .build()?;
             let menu = MenuBuilder::new(app)
                 .items(&[&file_menu, &about_menu])

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "新酷音輸入法設定",
+  "productName": "露娜輸入法設定",
   "version": "26.12.13",
   "identifier": "im.chewing.Chewing.Preferences",
   "build": {
@@ -13,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "新酷音輸入法設定",
+        "title": "露娜輸入法設定",
         "width": 670,
         "height": 750,
         "resizable": true,
@@ -25,7 +25,7 @@
         "label": "about",
         "parent": "main",
         "url": "index.html#about",
-        "title": "關於新酷音輸入法",
+        "title": "關於露娜輸入法",
         "width": 430,
         "height": 400,
         "center": true,

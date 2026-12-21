@@ -239,7 +239,7 @@ function App() {
     });
     const unlisten_export = listen("export", async () => {
       const file = await save({
-        defaultPath: "新酷音設定.toml",
+        defaultPath: "露娜輸入法設定.toml",
         filters: [{ name: "TOML", extensions: ["toml"] }],
       });
       if (!file) {

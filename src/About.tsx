@@ -80,31 +80,37 @@ function About() {
       <div className={styles.row}>
         <div className={styles.column}>
           <figure className={styles.logo}>
-            <img src="logo.png" alt="windows-chewing-tsf logo" />
+            <img src="logo.png" alt="露娜輸入法 logo" />
             <figcaption>
-              <Caption1>題字：翁政銓</Caption1>
+              <Caption1>露娜輸入法</Caption1>
             </figcaption>
           </figure>
         </div>
         <div className={styles.column}>
-          <Body1>新酷音 － 智慧型注音輸入法</Body1>
-          <Body1>酷音版本：{chewingVersion.product_version}</Body1>
-          <Body1>酷音發行日期：{chewingVersion.build_date}</Body1>
+          <Body1>露娜輸入法 － 中英混打注音輸入法</Body1>
+          <Body1>輸入法版本：{chewingVersion.product_version}</Body1>
+          <Body1>輸入法發行日期：{chewingVersion.build_date}</Body1>
           <Body1>設定程式版本：{version.productVersion}</Body1>
           <Body1>設定程式發行日期：{version.buildDate}</Body1>
-          <Body1>軟體開發者：libchewing 開發團隊</Body1>
+          <Body1>修改自：新酷音（libchewing 開發團隊）</Body1>
           <Body1>授權方式：GPL-3.0-or-later</Body1>
           <Body1>
             專案首頁：
-            <a href="#about" onClick={() => openUrl("https://chewing.im")}>
-              https://chewing.im
+            <a
+              href="#about"
+              onClick={() =>
+                openUrl("https://github.com/luna61ouo/windows-chewing-tsf")
+              }
+            >
+              github.com/luna61ouo/windows-chewing-tsf
             </a>
           </Body1>
         </div>
       </div>
       <div className={styles.row}>
         <Body1>
-          新酷音原是 Linux 系統下知名的輸入法，由 gugod, jserv, kanru
+          露娜輸入法以新酷音的 Windows 版本為基礎修改而成，加入中英混打等功能，原始碼依 GPL
+          公開。新酷音原是 Linux 系統下知名的輸入法，由 gugod, jserv, kanru
           等前輩，改良原本由龔律全與陳康本開發的酷音輸入法而來，有多種分支，目前已經能夠支援包括
           Mac 在內的多種平台。這個 Windows 版本是由 PCMan, czchen 等人，使用
           libchewing 核心，移植出 Windows TSF 版本。

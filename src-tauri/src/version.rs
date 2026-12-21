@@ -33,10 +33,10 @@ fn system_path_for_file(file: &str) -> Result<PathBuf, Error> {
                 env::var("ProgramFiles(x86)").unwrap_or_else(|_| "C:\\Program Files(x86)".into());
             let progfiles = env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into());
             let path_x86 = PathBuf::from(progfiles_x86)
-                .join("ChewingTextService")
+                .join("LunaIME")
                 .join(file);
             let path = PathBuf::from(progfiles)
-                .join("ChewingTextService")
+                .join("LunaIME")
                 .join(file);
             if path_x86.exists() {
                 return Ok(path_x86);
