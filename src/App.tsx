@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025-2026 Chewing Project Authors
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import {
   Button,
   makeStyles,
@@ -22,13 +26,16 @@ import {
   InputOnChangeData,
   Slider,
   Tooltip,
+  Select,
+  SelectOnChangeData,
 } from "@fluentui/react-components";
 import { invoke } from "@tauri-apps/api/core";
-import React, { useEffect } from "react";
+import React, { ChangeEvent, useEffect } from "react";
 import { ChewingTsfConfig, Config, KeybindValue } from "./config";
 import { exit } from "@tauri-apps/plugin-process";
 import { listen } from "@tauri-apps/api/event";
 import { message, open, save } from "@tauri-apps/plugin-dialog";
+import KeybindingTab from "./KeybindingTab";
 
 type FontFamilyName = {
   name: string;
@@ -77,6 +84,9 @@ const useStyles = makeStyles({
     maxHeight: "unset",
     fontFamily: "monospace",
   },
+  fullWidth: {
+    width: "100%",
+  }
 });
 
 function sel_key_type_to_value(sel_key_type: number | undefined): string {
@@ -146,6 +156,10 @@ function keyboard_layout_to_value(layout: number): string {
       return "倚天鍵盤";
     case 5:
       return "倚天 26 鍵";
+    case 6:
+      return "Dvorak (掃描碼變換)";
+    case 7:
+      return "Dvorak 許氏 (掃描碼變換)";
     case 8:
       return "大千 26 鍵";
     case 9:
@@ -154,6 +168,16 @@ function keyboard_layout_to_value(layout: number): string {
       return "台灣華語羅馬拼音";
     case 11:
       return "注音二式";
+    case 12:
+      return "Carplx (掃描碼變換)";
+    case 13:
+      return "Colemak-DH ANSI (掃描碼變換)";
+    case 14:
+      return "Colemak-DH Orth (掃描碼變換)";
+    case 15:
+      return "Workman (掃描碼變換)";
+    case 16:
+      return "Colemak (掃描碼變換)";
     default:
       return "標準鍵盤";
   }
@@ -172,21 +196,6 @@ function update_channel_to_value(channel: string): string {
   }
 }
 
-function keybind_for(
-  keybind: [KeybindValue] | undefined,
-  action: string,
-): string {
-  if (keybind === undefined) {
-    return "";
-  }
-  for (const item of keybind) {
-    if (item.action == action) {
-      return item.key;
-    }
-  }
-  return "";
-}
-
 function App() {
   const styles = useStyles();
 
@@ -198,6 +207,14 @@ function App() {
   const [showAdvanced, setShowAdvanced] = React.useState<boolean>(false);
 
   useEffect(() => {
+    const unlisten_reset = listen("reset", async () => {
+      invoke("reset_config").then((value) => {
+        const config = value as Config;
+        setConfig(config.chewing_tsf);
+        setSwkbDat(config.swkb_dat);
+        setSymbolsDat(config.symbols_dat);
+      });
+    });
     const unlisten_import = listen("import", async () => {
       const file = await open({
         multiple: false,
@@ -239,6 +256,7 @@ function App() {
       });
     });
     return () => {
+      unlisten_reset.then((f) => f());
       unlisten_import.then((f) => f());
       unlisten_export.then((f) => f());
     };
@@ -250,7 +268,12 @@ function App() {
       setConfig(config.chewing_tsf);
       setSwkbDat(config.swkb_dat);
       setSymbolsDat(config.symbols_dat);
-    });
+    }).catch(async (e) => {
+      await message("無法讀取設定。\n\n" + e, {
+        title: "錯誤",
+        kind: "error",
+      });
+    });;
   }, []);
 
   useEffect(() => {
@@ -275,21 +298,27 @@ function App() {
     // Disable conflicting configs
     if (new_config.enable_caps_lock) {
       new_config.switch_lang_with_shift = false;
+      new_config.switch_lang_with_lshift = false;
+      new_config.switch_lang_with_rshift = false;
+    }
+    if (new_config.switch_lang_with_shift) {
+      new_config.switch_lang_with_lshift = true;
+      new_config.switch_lang_with_rshift = true;
     }
     setConfig(new_config);
   };
 
   const setNumberConfig =
     (name: string, fallback: number) =>
-    (_event: SpinButtonChangeEvent, data: SpinButtonOnChangeData) => {
-      const displayValue = parseInt(data.displayValue || fallback.toString());
-      const value =
-        data.value || (Number.isNaN(displayValue) ? fallback : displayValue);
-      setConfig({
-        ...config,
-        [name]: value,
-      } as ChewingTsfConfig);
-    };
+      (_event: SpinButtonChangeEvent, data: SpinButtonOnChangeData) => {
+        const displayValue = parseInt(data.displayValue || fallback.toString());
+        const value =
+          data.value || (Number.isNaN(displayValue) ? fallback : displayValue);
+        setConfig({
+          ...config,
+          [name]: value,
+        } as ChewingTsfConfig);
+      };
 
   const setStringConfig = (
     ev: React.ChangeEvent<HTMLInputElement>,
@@ -301,19 +330,7 @@ function App() {
     } as ChewingTsfConfig);
   };
 
-  const setKeybindConfig = (
-    ev: React.ChangeEvent<HTMLInputElement>,
-    data: InputOnChangeData,
-  ) => {
-    let keybind: KeybindValue[] = config?.keybind.map((i) => i) || [];
-    let index = keybind.findIndex(
-      (binding) => binding.action == ev.target.name,
-    );
-    if (index === -1) {
-      keybind.push({ key: data.value, action: ev.target.name });
-    } else {
-      keybind[index] = { key: data.value, action: ev.target.name };
-    }
+  const setKeybind = (keybind: KeybindValue[]) => {
     setConfig({
       ...config,
       keybind,
@@ -335,9 +352,10 @@ function App() {
         <Tab value="1">打字行為</Tab>
         <Tab value="2">界面外觀</Tab>
         <Tab value="3">鍵盤設定</Tab>
+        <Tab value="keybind">自訂快捷鍵</Tab>
         <Tab value="4">特殊符號</Tab>
         <Tab value="5">快捷符號</Tab>
-        <Tab value="6">其他設定</Tab>
+        <Tab value="6">檢查更新</Tab>
       </TabList>
       {selectedTab === "1" && config && (
         <InputBehaviors
@@ -347,6 +365,7 @@ function App() {
           setShowAdvanced={setShowAdvanced}
           setConfig={setConfig}
           setBooleanConfig={setBooleanConfig}
+          setNumberConfig={setNumberConfig}
         />
       )}
       {selectedTab === "2" && config && (
@@ -368,7 +387,6 @@ function App() {
           showAdvanced={showAdvanced}
           setShowAdvanced={setShowAdvanced}
           setConfig={setConfig}
-          setKeybindConfig={setKeybindConfig}
         />
       )}
       {selectedTab === "4" && config && (
@@ -383,6 +401,9 @@ function App() {
       )}
       {selectedTab === "6" && config && (
         <Others config={config} styles={styles} setConfig={setConfig} />
+      )}
+      {selectedTab === "keybind" && config && (
+        <KeybindingTab keybind={config.keybind} setKeybind={setKeybind} />
       )}
       <div className={styles.action}>
         <Button
@@ -406,209 +427,313 @@ const InputBehaviors = ({
   setShowAdvanced,
   setConfig,
   setBooleanConfig,
+  setNumberConfig,
 }) => (
-  <div
-    className={styles.content}
-    role="tabpanel"
-    aria-labelledby="InputBehaviors"
-  >
-    <div className={styles.column}>
-      <Checkbox
-        label="使用 Shift 快速切換中英文"
-        name="switch_lang_with_shift"
-        disabled={config?.enable_caps_lock}
-        checked={config?.switch_lang_with_shift}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="使用 CapsLock 快速切換中英文"
-        name="enable_caps_lock"
-        checked={config?.enable_caps_lock}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="顯示中/英切換通知訊息"
-        name="show_notification"
-        checked={config?.show_notification}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="使用 Esc 清空編輯區字串"
-        name="esc_clean_all_buf"
-        checked={config?.esc_clean_all_buf}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="使用 Shift 輸入全形標點符號"
-        name="full_shape_symbols"
-        checked={config?.full_shape_symbols}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="使用 Shift + Space 快速切換全形英文字母"
-        name="enable_fullwidth_toggle_key"
-        checked={config?.enable_fullwidth_toggle_key}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="按住 Shift 輸入大寫英文字母"
-        name="upper_case_with_shift"
-        checked={config?.upper_case_with_shift}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="Ctrl + 數字儲存游標前方的詞"
-        name="add_phrase_forward"
-        checked={config?.add_phrase_forward}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="啟用向後詞彙選詞模式"
-        name="phrase_choice_rearward"
-        checked={config?.phrase_choice_rearward}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="按住 Shift 輸入快捷符號"
-        name="easy_symbols_with_shift"
-        checked={config?.easy_symbols_with_shift}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="按住 Shift + Ctrl 輸入快捷符號"
-        name="easy_symbols_with_shift_ctrl"
-        checked={config?.easy_symbols_with_shift_ctrl}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="自動學習常用詞與新詞"
-        name="enable_auto_learn"
-        checked={config?.enable_auto_learn}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="依照常用程度排序手動選字選單"
-        name="sort_candidates_by_frequency"
-        checked={config?.sort_candidates_by_frequency}
-        onChange={setBooleanConfig}
-      />
-    </div>
-    <div className={styles.column}>
-      <Checkbox
-        label="使用方向鍵移動游標選字"
-        name="cursor_cand_list"
-        checked={config?.cursor_cand_list}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="按空白鍵叫出選字視窗"
-        name="show_cand_with_space_key"
-        checked={config?.show_cand_with_space_key}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="選字完畢自動跳到下一個字"
-        name="advance_after_selection"
-        checked={config?.advance_after_selection}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="預設以全形模式啟動"
-        name="default_full_space"
-        checked={config?.default_full_space}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="預設以英文模式啟動"
-        name="default_english"
-        disabled={config?.enable_caps_lock}
-        checked={config?.default_english}
-        onChange={setBooleanConfig}
-      />
-      <Checkbox
-        label="預設輸出簡體中文（或使用 Ctrl + F12 切換）"
-        name="output_simp_chinese"
-        checked={config?.output_simp_chinese}
-        onChange={setBooleanConfig}
-      />
-      <div style={{ marginLeft: "10px", marginTop: "10px" }}>
-        <Field label="選字鍵：">
-          <Dropdown
-            value={sel_key_type_to_value(config?.sel_key_type)}
-            selectedOptions={[config?.sel_key_type.toString() || ""]}
-            onOptionSelect={(_ev, data) => {
-              setConfig({
-                ...config,
-                sel_key_type: parseInt(data.optionValue || "0"),
-              } as ChewingTsfConfig);
-            }}
-          >
-            <Option value="0">1234567890</Option>
-            <Option value="1">asdfghjkl;</Option>
-            <Option value="2">asdfzxcv89</Option>
-            <Option value="3">asdfjkl789</Option>
-            <Option value="4">aoeuhtn789</Option>
-            <Option value="5">1234qweras</Option>
-          </Dropdown>
-        </Field>
-        <Field label="模式：">
-          <Dropdown
-            value={conv_engine_to_value(config?.conv_engine)}
-            selectedOptions={[config?.conv_engine.toString() || ""]}
-            onOptionSelect={(_ev, data) => {
-              setConfig({
-                ...config,
-                conv_engine: parseInt(data.optionValue || "1"),
-              } as ChewingTsfConfig);
-            }}
-          >
-            <Option value="0">簡單注音</Option>
-            <Option value="1">智慧選詞</Option>
-            <Option value="2">模糊智慧選詞</Option>
-          </Dropdown>
-        </Field>
-        <details
-          open={showAdvanced}
-          onToggle={(ev) => setShowAdvanced(ev.currentTarget.open)}
-        >
-          <summary style={{ marginBottom: "10px", cursor: "pointer" }}>
-            進階設定...
-          </summary>
-          <Tooltip
-            content="設定按住 Shift 鍵的時間長度，超過此時間視為長壓，取消切換中英模式。"
-            relationship={"label"}
-          >
-            <Field
-              label={`Shift 長壓敏感度：${config?.shift_key_sensitivity || 200} ms`}
-            >
-              <Slider
-                value={config?.shift_key_sensitivity || 200}
-                min={100}
-                max={1000}
-                step={100}
-                onChange={(_ev, data) => {
-                  setConfig({
-                    ...config,
-                    shift_key_sensitivity: data.value,
-                  } as ChewingTsfConfig);
-                }}
-              />
-            </Field>
-          </Tooltip>
-          <Tooltip
-            content="調整 CapsLock 亮燈是中文還是英文。CapsLock 亮燈鎖定中文與各種軟體有較好的相容性。"
-            relationship={"label"}
-          >
-            <Checkbox
-              label="CapsLock 亮燈鎖定中文"
-              disabled={!config?.enable_caps_lock}
-              name="lock_chinese_on_caps_lock"
-              checked={config?.lock_chinese_on_caps_lock}
-              onChange={setBooleanConfig}
-            />
-          </Tooltip>
-        </details>
+  <div>
+    <div
+      className={styles.content}
+      role="tabpanel"
+      aria-labelledby="InputBehaviors"
+    >
+      <div className={styles.column}>
+        <Checkbox
+          label="使用 Shift 快速切換中英文"
+          name="switch_lang_with_shift"
+          disabled={config?.enable_caps_lock}
+          checked={config?.switch_lang_with_shift}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          style={{ marginLeft: "2em" }}
+          label="用左邊 Shift 切換中英文"
+          name="switch_lang_with_lshift"
+          disabled={config?.enable_caps_lock || config?.switch_lang_with_shift}
+          checked={config?.switch_lang_with_lshift}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          style={{ marginLeft: "2em" }}
+          label="用右邊 Shift 切換中英文"
+          name="switch_lang_with_rshift"
+          disabled={config?.enable_caps_lock || config?.switch_lang_with_shift}
+          checked={config?.switch_lang_with_rshift}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="使用 CapsLock 快速切換中英文"
+          name="enable_caps_lock"
+          checked={config?.enable_caps_lock}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="顯示中/英切換通知訊息"
+          name="show_notification"
+          checked={config?.show_notification}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="使用 Esc 清空編輯區字串"
+          name="esc_clean_all_buf"
+          checked={config?.esc_clean_all_buf}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="使用 Shift 輸入全形標點符號"
+          name="full_shape_symbols"
+          checked={config?.full_shape_symbols}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="使用 Shift + Space 快速切換全形英文字母"
+          name="enable_fullwidth_toggle_key"
+          checked={config?.enable_fullwidth_toggle_key}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="按住 Shift 輸入大寫英文字母"
+          name="upper_case_with_shift"
+          checked={config?.upper_case_with_shift}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="Ctrl + 數字儲存游標前方的詞"
+          name="add_phrase_forward"
+          checked={config?.add_phrase_forward}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="啟用向後詞彙選詞模式"
+          name="phrase_choice_rearward"
+          checked={config?.phrase_choice_rearward}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="按住 Shift 輸入快捷符號"
+          name="easy_symbols_with_shift"
+          checked={config?.easy_symbols_with_shift}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="按住 Shift + Ctrl 輸入快捷符號"
+          name="easy_symbols_with_shift_ctrl"
+          checked={config?.easy_symbols_with_shift_ctrl}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="自動學習常用詞"
+          name="auto_learn_user_history"
+          checked={config?.auto_learn_user_history}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="依照常用程度排序手動選字選單"
+          name="sort_candidates_by_frequency"
+          checked={config?.sort_candidates_by_frequency}
+          onChange={setBooleanConfig}
+        />
       </div>
+      <div className={styles.column}>
+        <Checkbox
+          label="使用方向鍵移動游標選字"
+          name="cursor_cand_list"
+          checked={config?.cursor_cand_list}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="按空白鍵叫出選字視窗"
+          name="show_cand_with_space_key"
+          checked={config?.show_cand_with_space_key}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="空白鍵快速切換常用字-前5字"
+          name="cycle_first_n_selects"
+          disabled={!config?.show_cand_with_space_key}
+          checked={config?.cycle_first_n_selects != 0}
+          onChange={
+            (
+              _event: React.ChangeEvent<HTMLInputElement>,
+              data: CheckboxOnChangeData,
+            ) => {
+              let new_config = {
+                ...config,
+                cycle_first_n_selects: data.checked ? 5 : 0,
+              } as ChewingTsfConfig;
+              setConfig(new_config);
+            }}
+        />
+        <Checkbox
+          label="選字完畢自動跳到下一個字"
+          name="advance_after_selection"
+          checked={config?.advance_after_selection}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="游標移動到最後一個字後自動跳到第一個字"
+          name="auto_wrap_cursor"
+          checked={config?.auto_wrap_cursor}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="保留輸入錯誤的注音符號"
+          name="keep_invalid_zhuyin"
+          checked={config?.keep_invalid_zhuyin}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="錯誤時發出聲音回饋"
+          name="beep_on_error"
+          checked={config?.beep_on_error}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="預設以全形模式啟動"
+          name="default_full_space"
+          checked={config?.default_full_space}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="預設以英文模式啟動"
+          name="default_english"
+          disabled={config?.enable_caps_lock}
+          checked={config?.default_english}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="預設輸出簡體中文（或使用 Ctrl + F12 切換）"
+          name="output_simp_chinese"
+          checked={config?.output_simp_chinese}
+          onChange={setBooleanConfig}
+        />
+        <div style={{ marginLeft: "10px", marginTop: "10px" }}>
+          <Field label="選字鍵：">
+            <Dropdown
+              value={sel_key_type_to_value(config?.sel_key_type)}
+              selectedOptions={[config?.sel_key_type.toString() || ""]}
+              onOptionSelect={(_ev, data) => {
+                setConfig({
+                  ...config,
+                  sel_key_type: parseInt(data.optionValue || "0"),
+                } as ChewingTsfConfig);
+              }}
+            >
+              <Option value="0">1234567890</Option>
+              <Option value="1">asdfghjkl;</Option>
+              <Option value="2">asdfzxcv89</Option>
+              <Option value="3">asdfjkl789</Option>
+              <Option value="4">aoeuhtn789</Option>
+              <Option value="5">1234qweras</Option>
+            </Dropdown>
+          </Field>
+          <Field label="模式：">
+            <Dropdown
+              value={conv_engine_to_value(config?.conv_engine)}
+              selectedOptions={[config?.conv_engine.toString() || ""]}
+              onOptionSelect={(_ev, data) => {
+                setConfig({
+                  ...config,
+                  conv_engine: parseInt(data.optionValue || "1"),
+                } as ChewingTsfConfig);
+              }}
+            >
+              <Option value="0">簡單注音</Option>
+              <Option value="1">智慧選詞</Option>
+              <Option value="2">模糊智慧選詞</Option>
+            </Dropdown>
+          </Field>
+        </div>
+      </div>
+
+    </div>
+    <div
+      className={styles.content}
+      role="tabpanel"
+      aria-labelledby="InputBehaviors"
+    >
+      <details
+        className={styles.fullWidth}
+        open={showAdvanced}
+        onToggle={(ev) => setShowAdvanced(ev.currentTarget.open)}
+      >
+        <summary style={{ marginBottom: "10px", cursor: "pointer" }}>
+          進階設定...
+        </summary>
+        <div className={styles.content}>
+          <div className={styles.column}>
+            <Tooltip
+              content="是否要自動猜測新詞並學習，建議不要使用。"
+              relationship={"description"}
+            >
+              <Checkbox
+                label="自動學習新詞"
+                name="auto_learn_new_words"
+                checked={config?.auto_learn_new_words}
+                onChange={setBooleanConfig}
+              />
+            </Tooltip>
+            <Tooltip
+              content="調整 CapsLock 亮燈是中文還是英文。建議開啟與各種軟體有較好的相容性。"
+              relationship={"description"}
+            >
+              <Checkbox
+                label="CapsLock 亮燈鎖定中文"
+                disabled={!config?.enable_caps_lock}
+                name="lock_chinese_on_caps_lock"
+                checked={config?.lock_chinese_on_caps_lock}
+                onChange={setBooleanConfig}
+              />
+            </Tooltip>
+            <Tooltip
+              content="是否要在英文模式時模擬 Ctrl+Space 關閉鍵盤。建議不要使用。"
+              relationship={"description"}
+            >
+              <Checkbox
+                label="設定英文模式等於關閉鍵盤"
+                name="sync_lang_mode_openclose"
+                checked={config?.sync_lang_mode_openclose}
+                onChange={setBooleanConfig}
+              />
+            </Tooltip>
+          </div>
+          <div className={styles.column}>
+            <Tooltip
+              content="設定按住 Shift 鍵的時間長度，超過此時間視為長壓，取消切換中英模式。"
+              relationship={"label"}
+            >
+              <Field
+                label={`Shift 長壓敏感度：${config?.shift_key_sensitivity || 200} ms`}
+              >
+                <Slider
+                  value={config?.shift_key_sensitivity || 200}
+                  min={100}
+                  max={1000}
+                  step={100}
+                  onChange={(_ev, data) => {
+                    setConfig({
+                      ...config,
+                      shift_key_sensitivity: data.value,
+                    } as ChewingTsfConfig);
+                  }}
+                />
+              </Field>
+            </Tooltip>
+            <Tooltip
+              content="輸入超過多少字後自動送出，設定過大的值可能導致效能下降。"
+              relationship={"label"}
+            >
+              <Field label="暫存區字數上限：">
+                <SpinButton
+                  value={config?.auto_commit_threshold}
+                  min={0}
+                  max={250}
+                  step={1}
+                  onChange={setNumberConfig("auto_commit_threshold", 50)}
+                />
+              </Field>
+            </Tooltip>
+          </div>
+        </div>
+      </details>
     </div>
   </div>
 );
@@ -631,6 +756,74 @@ const Appearance = ({
     return font.display_name;
   };
   const apply_font_style = systemFonts.length < 500;
+  const determineColorTheme = (config: ChewingTsfConfig): string => {
+    if (!config) {
+      return "custom";
+    }
+    if (
+      config.font_fg_color == "EEEEEEFF" &&
+      config.font_bg_color == "333333FF" &&
+      config.cand_list_border_color == "222222FF" &&
+      config.font_highlight_fg_color == "FFFFFFFF" &&
+      config.font_highlight_bg_color == "111111FF" &&
+      config.font_number_fg_color == "8C8DFFFF" &&
+      config.notify_fg_color == "EEEEEEFF" &&
+      config.notify_bg_color == "333333FF" &&
+      config.notify_border_color == "222222FF"
+    ) {
+      return "dark";
+    }
+    if (
+      config.font_fg_color == "000000FF" &&
+      config.font_bg_color == "FAFAFAFF" &&
+      config.cand_list_border_color == "D6D9DBFF" &&
+      config.font_highlight_fg_color == "FFFFFFFF" &&
+      config.font_highlight_bg_color == "000000FF" &&
+      config.font_number_fg_color == "0000FFFF" &&
+      config.notify_fg_color == "000000FF" &&
+      config.notify_bg_color == "FCFBDAFF" &&
+      config.notify_border_color == "D6D9DBFF"
+    ) {
+      return "light";
+    }
+    return "custom";
+  };
+  const selectColorTheme = (
+    _ev: ChangeEvent<HTMLSelectElement>,
+    data: SelectOnChangeData,
+  ) => {
+    if (data.value == "dark") {
+      setConfig({
+        ...config,
+        font_fg_color: "EEEEEEFF",
+        font_bg_color: "333333FF",
+        cand_list_border_color: "222222FF",
+        font_highlight_fg_color: "FFFFFFFF",
+        font_highlight_bg_color: "111111FF",
+        font_number_fg_color: "8C8DFFFF",
+        notify_fg_color: "EEEEEEFF",
+        notify_bg_color: "333333FF",
+        notify_border_color: "222222FF",
+      } as ChewingTsfConfig);
+    }
+    if (data.value == "light") {
+      setConfig({
+        ...config,
+        font_fg_color: "000000FF",
+        font_bg_color: "FAFAFAFF",
+        cand_list_border_color: "D6D9DBFF",
+        font_highlight_fg_color: "FFFFFFFF",
+        font_highlight_bg_color: "000000FF",
+        font_number_fg_color: "0000FFFF",
+        notify_fg_color: "000000FF",
+        notify_bg_color: "FCFBDAFF",
+        notify_border_color: "D6D9DBFF",
+      } as ChewingTsfConfig);
+    }
+    if (data.value == "custom") {
+      setShowAdvanced(true);
+    }
+  };
 
   return (
     <div
@@ -677,14 +870,24 @@ const Appearance = ({
           >
             {systemFonts.map((font: FontFamilyName) =>
               apply_font_style ? (
-                <Option value={font.name} style={{ fontFamily: font.name }}>
+                <Option key={font.name} value={font.name} style={{ fontFamily: font.name }}>
                   {font.display_name}
                 </Option>
               ) : (
-                <Option value={font.name}>{font.display_name}</Option>
+                <Option key={font.name} value={font.name}>{font.display_name}</Option>
               ),
             )}
           </Combobox>
+        </Field>
+        <Field label="色彩佈景主題：">
+          <Select
+            value={determineColorTheme(config)}
+            onChange={selectColorTheme}
+          >
+            <option value="dark">深色主題</option>
+            <option value="light">淺色主題</option>
+            <option value="custom">自訂</option>
+          </Select>
         </Field>
         <details
           open={showAdvanced}
@@ -783,7 +986,6 @@ const Layout = ({
   showAdvanced,
   setShowAdvanced,
   setConfig,
-  setKeybindConfig,
 }) => (
   <div className={styles.content} role="tabpanel" aria-labelledby="Layout">
     <div className={styles.column}>
@@ -804,10 +1006,17 @@ const Layout = ({
           <Option value="3">精業鍵盤</Option>
           <Option value="4">倚天鍵盤</Option>
           <Option value="5">倚天 26 鍵</Option>
+          <Option value="6">Dvorak (掃描碼變換)</Option>
+          <Option value="7">Dvorak 許氏 (掃描碼變換)</Option>
           <Option value="8">大千 26 鍵</Option>
           <Option value="9">漢語拼音</Option>
           <Option value="10">台灣華語羅馬拼音</Option>
           <Option value="11">注音二式</Option>
+          <Option value="12">Carplx (掃描碼變換)</Option>
+          <Option value="16">Colemak (掃描碼變換)</Option>
+          <Option value="13">Colemak-DH ANSI (掃描碼變換)</Option>
+          <Option value="14">Colemak-DH Orth (掃描碼變換)</Option>
+          <Option value="15">Workman (掃描碼變換)</Option>
         </Dropdown>
       </Field>
       <details
@@ -846,21 +1055,6 @@ const Layout = ({
             </Dropdown>
           </Field>
         </Tooltip>
-        全域快捷鍵：
-        <Field label="切換輸出簡體中文" orientation="horizontal">
-          <Input
-            name="toggle_simplified_chinese"
-            value={keybind_for(config?.keybind, "toggle_simplified_chinese")}
-            onChange={setKeybindConfig}
-          />
-        </Field>
-        <Field label="切換標準或許氏鍵盤" orientation="horizontal">
-          <Input
-            name="toggle_hsu_keyboard"
-            value={keybind_for(config?.keybind, "toggle_hsu_keyboard")}
-            onChange={setKeybindConfig}
-          />
-        </Field>
       </details>
     </div>
   </div>

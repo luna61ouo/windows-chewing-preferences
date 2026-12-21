@@ -1,6 +1,11 @@
+// SPDX-FileCopyrightText: 2025-2026 Chewing Project Authors
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use self::config::export_config;
 use self::config::import_config;
 use self::config::load_config;
+use self::config::reset_config;
 use self::config::save_config;
 use self::fonts::get_system_fonts;
 use self::version::chewing_version;
@@ -23,6 +28,7 @@ pub fn run() {
                 ["/about", "--about", "chewing-preferences://about/"].contains(&arg.as_str())
             });
             let file_menu = SubmenuBuilder::new(app, "檔案")
+                .text("reset", "復原初始設定")
                 .text("import", "匯入設定檔...")
                 .text("export", "匯出設定檔...")
                 .build()?;
@@ -36,7 +42,8 @@ pub fn run() {
                 if hide_main {
                     window.hide().expect("failed to hide main window");
                     if let Some(about_window) = app.get_webview_window("about") {
-                        about_window.show().expect("failed to show about window");
+                        let _ = about_window.show();
+                        let _ = about_window.center();
                     }
                 } else {
                     window.show().expect("failed to show main window");
@@ -48,6 +55,11 @@ pub fn run() {
                         if let Some(about_window) = app.get_webview_window("about") {
                             about_window.show().expect("failed to show about window");
                         }
+                    }
+                    "reset" => {
+                        window
+                            .emit("reset", ())
+                            .expect("failed to emit reset event");
                     }
                     "export" => {
                         window
@@ -67,6 +79,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             import_config,
             export_config,
+            reset_config,
             load_config,
             save_config,
             get_system_fonts,

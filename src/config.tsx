@@ -1,11 +1,20 @@
+// SPDX-FileCopyrightText: 2025-2026 Chewing Project Authors
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 export type ChewingTsfConfig = {
   switch_lang_with_shift: boolean;
+  switch_lang_with_lshift: boolean;
+  switch_lang_with_rshift: boolean;
   shift_key_sensitivity: number;
   enable_fullwidth_toggle_key: boolean;
   enable_caps_lock: boolean;
   lock_chinese_on_caps_lock: boolean;
   show_notification: boolean;
   enable_auto_learn: boolean;
+  auto_learn_user_histor: boolean;
+  auto_learn_new_words: boolean;
+  auto_commit_threshold: number;
   esc_clean_all_buf: boolean;
   full_shape_symbols: boolean;
   upper_case_with_shift: boolean;
@@ -16,7 +25,11 @@ export type ChewingTsfConfig = {
   cursor_cand_list: boolean;
   sort_candidates_by_frequency: boolean;
   show_cand_with_space_key: boolean;
+  cycle_first_n_selects: number;
   advance_after_selection: boolean;
+  auto_wrap_cursor: boolean;
+  keep_invalid_zhuyin: boolean;
+  beep_on_error: boolean;
   default_full_space: boolean;
   default_english: boolean;
   output_simp_chinese: boolean;
@@ -37,6 +50,7 @@ export type ChewingTsfConfig = {
   notify_border_color: string;
   keyboard_layout: number;
   simulate_english_layout: number;
+  sync_lang_mode_openclose: boolean;
   keybind: [KeybindValue];
   auto_check_update_channel: string;
   update_info_url: string;
@@ -45,6 +59,7 @@ export type ChewingTsfConfig = {
 export type KeybindValue = {
   key: string;
   action: string;
+  param: string;
 };
 
 export type Config = {

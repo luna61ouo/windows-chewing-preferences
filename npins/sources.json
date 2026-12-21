@@ -1,0 +1,54 @@
+{
+  "pins": {
+    "chewing-nix": {
+      "type": "Git",
+      "repository": {
+        "type": "Forgejo",
+        "server": "https://codeberg.org/",
+        "owner": "chewing",
+        "repo": "chewing-nix"
+      },
+      "branch": "main",
+      "submodules": false,
+      "revision": "d7640406ee9f143c8381e020ab5f578e285f1f76",
+      "url": "https://codeberg.org/chewing/chewing-nix/archive/d7640406ee9f143c8381e020ab5f578e285f1f76.tar.gz",
+      "hash": "sha256-9DZvzRf8uG4t6BsF/YrXNIHkoC2tUrfCjjKwzYVnrr0="
+    },
+    "crane": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitHub",
+        "owner": "ipetkov",
+        "repo": "crane"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "v0.24.0",
+      "revision": "32daa78aa882b7a43c508d1d5a5ad18a7968d731",
+      "url": "https://api.github.com/repos/ipetkov/crane/tarball/refs/tags/v0.24.0",
+      "hash": "sha256-lWhBbBvC05/xwivKBBiM2YNizpmgqCgyOIzomvRuwxs="
+    },
+    "nixpkgs": {
+      "type": "Url",
+      "url": "https://releases.nixos.org/nixpkgs/nixpkgs-26.11pre1125912.93a9ed0a8660/nixexprs.tar.zst",
+      "unpack": true,
+      "hash": "sha256-tFvjrdir1xJuUxdmsv+yK9PiZ4IMnFCeT8z0iayTlso="
+    },
+    "rust-overlay": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "oxalica",
+        "repo": "rust-overlay"
+      },
+      "branch": "master",
+      "submodules": false,
+      "revision": "50e7fb59e4cb12a3371e42eebfb392fe9ffc963d",
+      "url": "https://github.com/oxalica/rust-overlay/archive/50e7fb59e4cb12a3371e42eebfb392fe9ffc963d.tar.gz",
+      "hash": "sha256-KXEAssYuJ2WRdhxEYNBnWWFpcAk7MFJwJxNb5y35FHc="
+    }
+  },
+  "version": 8
+}

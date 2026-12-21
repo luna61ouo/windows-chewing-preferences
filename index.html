@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2025-2026 Chewing Project Authors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
 <!doctype html>
 <html lang="zh-TW">
     <head>
@@ -23,6 +29,14 @@
                 bottom: 0;
                 left: 0;
                 right: 0;
+            }
+            /* FIXME: properly layout the components,
+             * instead of hard coding the background-color
+             */
+            @media (prefers-color-scheme: dark) {
+                body {
+                    background-color: rgb(41, 41, 41);
+                }
             }
         </style>
     </head>
