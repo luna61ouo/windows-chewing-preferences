@@ -6,6 +6,7 @@ export type ChewingTsfConfig = {
   switch_lang_with_shift: boolean;
   switch_lang_with_lshift: boolean;
   switch_lang_with_rshift: boolean;
+  shift_switch_nested: boolean;
   shift_key_sensitivity: number;
   enable_fullwidth_toggle_key: boolean;
   enable_caps_lock: boolean;

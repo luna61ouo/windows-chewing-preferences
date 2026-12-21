@@ -297,14 +297,20 @@ function App() {
     } as ChewingTsfConfig;
     // Disable conflicting configs
     if (new_config.enable_caps_lock) {
+      // only the master switch goes off; left/right keep their values
       new_config.switch_lang_with_shift = false;
-      new_config.switch_lang_with_lshift = false;
-      new_config.switch_lang_with_rshift = false;
     }
-    if (new_config.switch_lang_with_shift) {
+    // Shift: the outer box is the master switch, left/right are settings it gates.
+    if (
+      event.target.name === "switch_lang_with_shift" &&
+      new_config.switch_lang_with_shift &&
+      !new_config.switch_lang_with_lshift &&
+      !new_config.switch_lang_with_rshift
+    ) {
       new_config.switch_lang_with_lshift = true;
       new_config.switch_lang_with_rshift = true;
     }
+    new_config.shift_switch_nested = true;
     setConfig(new_config);
   };
 
@@ -459,7 +465,7 @@ const InputBehaviors = ({
           style={{ marginLeft: "2em" }}
           label="用左邊 Shift 切換中英文"
           name="switch_lang_with_lshift"
-          disabled={config?.enable_caps_lock || config?.switch_lang_with_shift}
+          disabled={config?.enable_caps_lock || !config?.switch_lang_with_shift}
           checked={config?.switch_lang_with_lshift}
           onChange={setBooleanConfig}
         />
@@ -467,7 +473,7 @@ const InputBehaviors = ({
           style={{ marginLeft: "2em" }}
           label="用右邊 Shift 切換中英文"
           name="switch_lang_with_rshift"
-          disabled={config?.enable_caps_lock || config?.switch_lang_with_shift}
+          disabled={config?.enable_caps_lock || !config?.switch_lang_with_shift}
           checked={config?.switch_lang_with_rshift}
           onChange={setBooleanConfig}
         />
