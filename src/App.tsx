@@ -437,6 +437,18 @@ const InputBehaviors = ({
     >
       <div className={styles.column}>
         <Checkbox
+          label="中英混打（直接打英文，拼得出注音就變中文；限標準大千排列）"
+          name="enable_mixed_input"
+          checked={config?.enable_mixed_input}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
+          label="微軟新注音式標點（Ctrl + , 輸入「，」；先按 ` 再按標點鍵）"
+          name="ms_style_symbols"
+          checked={config?.ms_style_symbols}
+          onChange={setBooleanConfig}
+        />
+        <Checkbox
           label="使用 Shift 快速切換中英文"
           name="switch_lang_with_shift"
           disabled={config?.enable_caps_lock}

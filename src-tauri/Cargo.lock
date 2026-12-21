@@ -597,7 +597,7 @@ dependencies = [
 [[package]]
 name = "chewing_tip_core"
 version = "26.12.764"
-source = "git+https://codeberg.org/chewing/windows-chewing-tsf#39209384e2e6db66c642ab6edb6b7f08c9dcfc33"
+source = "git+https://github.com/luna61ouo/windows-chewing-tsf?rev=1a3fac5b3e1ae66b41fca20eac42925548c59adb#1a3fac5b3e1ae66b41fca20eac42925548c59adb"
 dependencies = [
  "base64 0.22.1",
  "base64-serde",
