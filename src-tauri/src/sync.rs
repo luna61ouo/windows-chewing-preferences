@@ -29,6 +29,7 @@ pub(crate) fn ran_in_background() -> bool {
     };
     if let Ok(syncer) = Syncer::on_this_computer() {
         syncer.run_quietly(settle);
+        stay_in_background(&syncer);
     }
     true
 }
@@ -42,9 +43,19 @@ fn in_background() -> Result<(), String> {
         .map_err(|e| format!("已經綁定，但是每小時的自動同步沒有設定成功：{e}"))
 }
 
+fn stay_in_background(syncer: &Syncer) {
+    if syncer.is_set_up() {
+        // Saving something and signing in to Windows still sync without it.
+        let _ = sync::keep_running_in_background();
+    }
+}
+
 #[tauri::command(async)]
 pub(crate) fn sync_status() -> Result<Status, String> {
-    Ok(Syncer::on_this_computer()?.status())
+    let syncer = Syncer::on_this_computer()?;
+    let status = syncer.status();
+    std::thread::spawn(move || stay_in_background(&syncer));
+    Ok(status)
 }
 
 #[tauri::command(async)]
@@ -78,6 +89,14 @@ pub(crate) fn sync_setup_created(binding: State<'_, Binding>) -> Result<Step, St
     let mut binding = binding.get();
     let setup = binding.as_mut().ok_or("已經取消綁定")?;
     setup.created();
+    Ok(setup.step())
+}
+
+#[tauri::command(async)]
+pub(crate) fn sync_setup_not_created(binding: State<'_, Binding>) -> Result<Step, String> {
+    let mut binding = binding.get();
+    let setup = binding.as_mut().ok_or("已經取消綁定")?;
+    setup.not_created();
     Ok(setup.step())
 }
 

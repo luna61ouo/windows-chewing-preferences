@@ -94,6 +94,7 @@ pub fn run() {
             sync::sync_setup_start,
             sync::sync_setup_check,
             sync::sync_setup_created,
+            sync::sync_setup_not_created,
             sync::sync_setup_cancel,
             sync::sync_choose_settings,
             sync::sync_open_page,

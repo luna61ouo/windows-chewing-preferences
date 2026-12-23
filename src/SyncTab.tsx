@@ -104,6 +104,7 @@ const STEPS = [
 function SetupSteps(props: {
   setup: Setup;
   onCreated: () => void;
+  onNotCreated: () => void;
   onCancel: () => void;
 }) {
   const styles = useStyles();
@@ -151,7 +152,7 @@ function SetupSteps(props: {
               <>
                 <Text>
                   網頁上的名字和「Private（私人）」都已經填好，直接按最下面的
-                  Create repository。
+                  Create repository，看到新的空白專案就是建好了。
                 </Text>
                 <div className={styles.row}>
                   <Button
@@ -181,6 +182,14 @@ function SetupSteps(props: {
                 <div className={styles.row}>
                   <Button appearance="primary" onClick={go}>
                     打開 GitHub
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setOpened(false);
+                      props.onNotCreated();
+                    }}
+                  >
+                    清單裡沒有？回去建立
                   </Button>
                   <Spinner size="tiny" label="等你在網頁上完成" />
                 </div>
@@ -265,6 +274,11 @@ function SyncTab(props: { onSynced: () => void }) {
       .then((v) => setSetup(v as Setup))
       .catch(fail);
 
+  const notCreated = () =>
+    invoke("sync_setup_not_created")
+      .then((v) => setSetup(v as Setup))
+      .catch(fail);
+
   const cancel = () => {
     setSetup(undefined);
     invoke("sync_setup_cancel").catch(fail);
@@ -319,7 +333,14 @@ function SyncTab(props: { onSynced: () => void }) {
   }
 
   if (setup && setup.step !== "done")
-    return <SetupSteps setup={setup} onCreated={created} onCancel={cancel} />;
+    return (
+      <SetupSteps
+        setup={setup}
+        onCreated={created}
+        onNotCreated={notCreated}
+        onCancel={cancel}
+      />
+    );
 
   if (!status.provider)
     return (
