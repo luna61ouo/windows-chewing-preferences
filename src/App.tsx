@@ -28,6 +28,7 @@ import {
   Tooltip,
   Select,
   SelectOnChangeData,
+  tokens,
 } from "@fluentui/react-components";
 import { invoke } from "@tauri-apps/api/core";
 import React, { ChangeEvent, useEffect } from "react";
@@ -86,7 +87,25 @@ const useStyles = makeStyles({
   },
   fullWidth: {
     width: "100%",
-  }
+  },
+  sections: {
+    margin: "16px",
+    display: "flex",
+    flexDirection: "column",
+    gap: "8px",
+  },
+  experimental: {
+    margin: "0 16px 16px",
+    display: "flex",
+    flexDirection: "column",
+  },
+  hint: {
+    color: tokens.colorNeutralForeground3,
+  },
+  experimentalNote: {
+    color: tokens.colorNeutralForeground3,
+    marginLeft: "36px",
+  },
 });
 
 function sel_key_type_to_value(sel_key_type: number | undefined): string {
@@ -205,6 +224,8 @@ function App() {
   const [symbols_dat, setSymbolsDat] = React.useState<string>("");
   const [swkb_dat, setSwkbDat] = React.useState<string>("");
   const [showAdvanced, setShowAdvanced] = React.useState<boolean>(false);
+  const [showExperimental, setShowExperimental] =
+    React.useState<boolean>(false);
 
   useEffect(() => {
     const unlisten_reset = listen("reset", async () => {
@@ -369,6 +390,8 @@ function App() {
           styles={styles}
           showAdvanced={showAdvanced}
           setShowAdvanced={setShowAdvanced}
+          showExperimental={showExperimental}
+          setShowExperimental={setShowExperimental}
           setConfig={setConfig}
           setBooleanConfig={setBooleanConfig}
           setNumberConfig={setNumberConfig}
@@ -431,6 +454,8 @@ const InputBehaviors = ({
   styles,
   showAdvanced,
   setShowAdvanced,
+  showExperimental,
+  setShowExperimental,
   setConfig,
   setBooleanConfig,
   setNumberConfig,
@@ -664,7 +689,7 @@ const InputBehaviors = ({
 
     </div>
     <div
-      className={styles.content}
+      className={styles.sections}
       role="tabpanel"
       aria-labelledby="InputBehaviors"
     >
@@ -750,6 +775,34 @@ const InputBehaviors = ({
               </Field>
             </Tooltip>
           </div>
+        </div>
+      </details>
+      {/* Features on trial (exp_* keys, all off by default). Once one proves itself, move it
+          to the regular settings above and drop the exp_ prefix. */}
+      <details
+        className={styles.fullWidth}
+        open={showExperimental}
+        onToggle={(ev) => setShowExperimental(ev.currentTarget.open)}
+      >
+        <summary style={{ marginBottom: "10px", cursor: "pointer" }}>
+          實驗性設定...
+        </summary>
+        <div className={styles.experimental}>
+          <Text size={200} className={styles.hint}>
+            試用中的功能，預設都是關的。用起來沒問題的，之後會移到正式設定。
+          </Text>
+          <Checkbox
+            label="打錯時不要變成單一注音"
+            name="exp_avoid_lone_bopomofo"
+            disabled={!config?.enable_mixed_input}
+            checked={config?.exp_avoid_lone_bopomofo}
+            onChange={setBooleanConfig}
+          />
+          <Text size={200} className={styles.experimentalNote}>
+            打了不只一個鍵、卻只湊得出一個注音時，當成尾巴打錯，往前找完整的字；按空白還是找不到，就留下英文。
+            <br />
+            例：hjii 按空白 → 搓（原本是喔）；ok 按空白 → 留著 ok。需要開啟「中英混打」。
+          </Text>
         </div>
       </details>
     </div>
