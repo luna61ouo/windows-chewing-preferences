@@ -37,6 +37,7 @@ import { exit } from "@tauri-apps/plugin-process";
 import { listen } from "@tauri-apps/api/event";
 import { message, open, save } from "@tauri-apps/plugin-dialog";
 import KeybindingTab from "./KeybindingTab";
+import EnglishWordsTab from "./EnglishWordsTab";
 
 type FontFamilyName = {
   name: string;
@@ -223,6 +224,9 @@ function App() {
   const [config, setConfig] = React.useState<ChewingTsfConfig>();
   const [symbols_dat, setSymbolsDat] = React.useState<string>("");
   const [swkb_dat, setSwkbDat] = React.useState<string>("");
+  const [englishWords, setEnglishWords] = React.useState<string>("");
+  // what the file held when we last read or wrote it
+  const [savedEnglishWords, setSavedEnglishWords] = React.useState<string>("");
   const [showAdvanced, setShowAdvanced] = React.useState<boolean>(false);
   const [showExperimental, setShowExperimental] =
     React.useState<boolean>(false);
@@ -245,11 +249,18 @@ function App() {
         return;
       }
       invoke("import_config", { path: file })
-        .then((value) => {
+        .then(async (value) => {
           const cfg = value as Config;
           setConfig(cfg.chewing_tsf);
           setSwkbDat(cfg.swkb_dat);
           setSymbolsDat(cfg.symbols_dat);
+          // only ever adds words, and older exports have none
+          setEnglishWords(
+            (await invoke("merge_english_words", {
+              current: englishWords,
+              incoming: cfg.english_words,
+            })) as string,
+          );
         })
         .catch(async (e) => {
           await message("無法匯入設定檔，請確認檔案格式正確。\n\n" + e, {
@@ -268,7 +279,12 @@ function App() {
       }
       invoke("export_config", {
         path: file,
-        config: { chewing_tsf: config, symbols_dat, swkb_dat },
+        config: {
+          chewing_tsf: config,
+          symbols_dat,
+          swkb_dat,
+          english_words: englishWords,
+        },
       }).catch(async (e) => {
         await message("無法寫入檔案。\n\n" + e, {
           title: "錯誤",
@@ -281,7 +297,7 @@ function App() {
       unlisten_import.then((f) => f());
       unlisten_export.then((f) => f());
     };
-  }, [config, symbols_dat, swkb_dat]);
+  }, [config, symbols_dat, swkb_dat, englishWords]);
 
   useEffect(() => {
     invoke("load_config").then((value) => {
@@ -289,6 +305,8 @@ function App() {
       setConfig(config.chewing_tsf);
       setSwkbDat(config.swkb_dat);
       setSymbolsDat(config.symbols_dat);
+      setEnglishWords(config.english_words);
+      setSavedEnglishWords(config.english_words);
     }).catch(async (e) => {
       await message("無法讀取設定。\n\n" + e, {
         title: "錯誤",
@@ -364,10 +382,19 @@ function App() {
     } as ChewingTsfConfig);
   };
 
-  const save_config = () =>
-    invoke("save_config", {
+  const save_config = async () => {
+    // only when edited here, so a file replaced meanwhile (sync) is not overwritten
+    if (englishWords !== savedEnglishWords) {
+      const saved = (await invoke("save_english_words", {
+        text: englishWords,
+      })) as string;
+      setEnglishWords(saved);
+      setSavedEnglishWords(saved);
+    }
+    await invoke("save_config", {
       config: { chewing_tsf: config, symbols_dat, swkb_dat },
     });
+  };
 
   return (
     <form className={styles.root} name="configs">
@@ -382,6 +409,7 @@ function App() {
         <Tab value="keybind">自訂快捷鍵</Tab>
         <Tab value="4">特殊符號</Tab>
         <Tab value="5">快捷符號</Tab>
+        <Tab value="english">英文字庫</Tab>
         <Tab value="6">檢查更新</Tab>
       </TabList>
       {selectedTab === "1" && config && (
@@ -427,6 +455,14 @@ function App() {
       )}
       {selectedTab === "5" && config && (
         <Shortcut styles={styles} swkb_dat={swkb_dat} setSwkbDat={setSwkbDat} />
+      )}
+      {selectedTab === "english" && config && (
+        <EnglishWordsTab
+          styles={styles}
+          words={englishWords}
+          setWords={setEnglishWords}
+          mixedInput={config.enable_mixed_input}
+        />
       )}
       {selectedTab === "6" && config && (
         <Others config={config} styles={styles} setConfig={setConfig} />
