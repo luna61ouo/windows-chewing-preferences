@@ -837,6 +837,21 @@ const InputBehaviors = ({
             <br />
             例：hjii 按空白 → 搓（原本是喔）；ok 按空白 → 留著 ok。需要開啟「中英混打」。
           </Text>
+          <Checkbox
+            label="自動學會被吃掉的英文字"
+            name="exp_learn_english_words"
+            disabled={!config?.enable_mixed_input}
+            checked={config?.exp_learn_english_words}
+            onChange={setBooleanConfig}
+          />
+          <Text size={200} className={styles.experimentalNote}>
+            英文後面直接接中文、英文不見了，你把那個字刪掉重打：同一個英文字發生兩次就自動記住，下次不會再不見。
+            很短或夾著數字的字比較像打錯，要多幾次才算。
+            <br />
+            例：discord我 變成 擃，刪掉重打兩次 → 之後就會打出 discord我。
+            <br />
+            學到的字另外放，在「編輯使用者詞庫」的「自動學的」那一頁看得到、可以刪。取消打勾＝不再學、也不使用，清單會留著。
+          </Text>
         </div>
       </details>
     </div>

@@ -55,6 +55,7 @@ export type ChewingTsfConfig = {
   enable_mixed_input: boolean;
   ms_style_symbols: boolean;
   exp_avoid_lone_bopomofo: boolean;
+  exp_learn_english_words: boolean;
   keybind: [KeybindValue];
   auto_check_update_channel: string;
   update_info_url: string;
