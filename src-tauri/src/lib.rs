@@ -15,11 +15,17 @@ use tauri::menu::{MenuBuilder, SubmenuBuilder};
 
 mod config;
 mod fonts;
+mod sync;
 mod version;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if sync::ran_in_background() {
+        return;
+    }
     tauri::Builder::default()
+        .manage(config::Loaded::default())
+        .manage(sync::Binding::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
@@ -84,6 +90,17 @@ pub fn run() {
             save_config,
             get_system_fonts,
             chewing_version,
+            sync::sync_status,
+            sync::sync_setup_start,
+            sync::sync_setup_check,
+            sync::sync_setup_created,
+            sync::sync_setup_cancel,
+            sync::sync_choose_settings,
+            sync::sync_open_page,
+            sync::sync_now,
+            sync::sync_include_settings,
+            sync::sync_auto_upload,
+            sync::sync_unbind,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

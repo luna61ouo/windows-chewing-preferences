@@ -228,6 +228,37 @@ function App() {
   const [showExperimental, setShowExperimental] =
     React.useState<boolean>(false);
 
+  // What the files had when last read. Values the user changed since then stay in the
+  // window; everything else follows the files.
+  const loaded = React.useRef<Config | undefined>(undefined);
+  const show = (now: Config) => {
+    const before = loaded.current;
+    loaded.current = now;
+    const differ = (a: unknown, b: unknown) =>
+      JSON.stringify(a) !== JSON.stringify(b);
+    setConfig((mine) => {
+      if (!mine || !before) return now.chewing_tsf;
+      const mixed: Record<string, unknown> = { ...now.chewing_tsf };
+      for (const [key, value] of Object.entries(mine))
+        if (differ(value, before.chewing_tsf[key as keyof ChewingTsfConfig]))
+          mixed[key] = value;
+      return mixed as unknown as ChewingTsfConfig;
+    });
+    const text = (was: string | undefined, next: string) => (mine: string) =>
+      was === undefined || mine === was ? next : mine;
+    setSymbolsDat(text(before?.symbols_dat, now.symbols_dat));
+    setSwkbDat(text(before?.swkb_dat, now.swkb_dat));
+  };
+  const reload = () =>
+    invoke("load_config")
+      .then((value) => show(value as Config))
+      .catch(async (e) => {
+        await message("無法讀取設定。\n\n" + e, {
+          title: "錯誤",
+          kind: "error",
+        });
+      });
+
   useEffect(() => {
     const unlisten_reset = listen("reset", async () => {
       invoke("reset_config").then((value) => {
@@ -285,17 +316,7 @@ function App() {
   }, [config, symbols_dat, swkb_dat]);
 
   useEffect(() => {
-    invoke("load_config").then((value) => {
-      const config = value as Config;
-      setConfig(config.chewing_tsf);
-      setSwkbDat(config.swkb_dat);
-      setSymbolsDat(config.symbols_dat);
-    }).catch(async (e) => {
-      await message("無法讀取設定。\n\n" + e, {
-        title: "錯誤",
-        kind: "error",
-      });
-    });;
+    reload();
   }, []);
 
   useEffect(() => {
@@ -368,6 +389,13 @@ function App() {
   const save_config = () =>
     invoke("save_config", {
       config: { chewing_tsf: config, symbols_dat, swkb_dat },
+    }).then((value) => {
+      // Everything in the window is saved now.
+      loaded.current = undefined;
+      show(value as Config);
+    }).catch(async (e) => {
+      await message("無法儲存設定。\n\n" + e, { title: "錯誤", kind: "error" });
+      throw e;
     });
 
   return (
@@ -430,7 +458,7 @@ function App() {
       {selectedTab === "5" && config && (
         <Shortcut styles={styles} swkb_dat={swkb_dat} setSwkbDat={setSwkbDat} />
       )}
-      {selectedTab === "sync" && <SyncTab />}
+      {selectedTab === "sync" && <SyncTab onSynced={reload} />}
       {selectedTab === "6" && config && (
         <Others config={config} styles={styles} setConfig={setConfig} />
       )}
@@ -442,13 +470,13 @@ function App() {
         <div className={styles.action}>
           <Button
             onClick={() => {
-              save_config().then(() => exit(0));
+              save_config().then(() => exit(0)).catch(() => {});
             }}
           >
             確定
           </Button>
           <Button onClick={() => exit(0)}>取消</Button>
-          <Button onClick={save_config}>套用</Button>
+          <Button onClick={() => save_config().catch(() => {})}>套用</Button>
         </div>
       )}
     </form>
