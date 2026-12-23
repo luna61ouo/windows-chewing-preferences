@@ -6,7 +6,6 @@ use std::fs;
 
 use chewing::SearchPath;
 use chewing_tip_core::config::Config;
-use chewing_tip_core::english_words;
 use scoped_error::{Error, ErrorExt, expect_error};
 
 #[tauri::command]
@@ -47,8 +46,6 @@ pub(crate) fn reset_config() -> Result<Config, String> {
                 cfg.swkb_dat = fs::read_to_string(path)?.into();
             }
 
-            cfg.english_words = Config::load_english_words();
-
             Ok(cfg)
         })
     }
@@ -70,8 +67,6 @@ pub(crate) fn load_config() -> Result<Config, String> {
             if let Some(path) = sp.find_file("swkb.dat") {
                 cfg.swkb_dat = fs::read_to_string(path)?.into();
             }
-
-            cfg.english_words = Config::load_english_words();
 
             Ok(cfg)
         })
@@ -116,41 +111,4 @@ pub fn save_config(config: Config) -> Result<(), String> {
     }
 
     inner(&config).map_err(|e| e.report().to_string())
-}
-
-/// The word list has its own save, called only when it was edited here: another program
-/// (a sync tool) may have replaced the file while this window was open.
-#[tauri::command]
-pub(crate) fn save_english_words(text: String) -> Result<String, String> {
-    Config::save_english_words(&text).map_err(|e| e.report().to_string())
-}
-
-#[tauri::command]
-pub(crate) fn merge_english_words(current: String, incoming: String) -> String {
-    english_words::merge(&current, &incoming)
-}
-
-#[tauri::command]
-pub(crate) fn read_english_words(path: String) -> Result<String, String> {
-    fn inner(path: &str) -> Result<String, Error> {
-        expect_error("無法讀取檔案", || {
-            const MAX_BYTES: u64 = 4 * 1024 * 1024;
-            if fs::metadata(path)?.len() > MAX_BYTES {
-                return Err("檔案太大，不像是英文字庫".into());
-            }
-            Ok(english_words::decode(&fs::read(path)?))
-        })
-    }
-    inner(&path).map_err(|e| e.report().to_string())
-}
-
-#[tauri::command]
-pub(crate) fn export_english_words(path: String, text: String) -> Result<(), String> {
-    fn inner(path: &str, text: &str) -> Result<(), Error> {
-        expect_error("無法寫入檔案", || {
-            fs::write(path, english_words::normalize(text))?;
-            Ok(())
-        })
-    }
-    inner(&path, &text).map_err(|e| e.report().to_string())
 }

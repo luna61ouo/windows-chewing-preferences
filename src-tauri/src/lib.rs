@@ -3,14 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use self::config::export_config;
-use self::config::export_english_words;
 use self::config::import_config;
 use self::config::load_config;
-use self::config::merge_english_words;
-use self::config::read_english_words;
 use self::config::reset_config;
 use self::config::save_config;
-use self::config::save_english_words;
 use self::fonts::get_system_fonts;
 use self::version::chewing_version;
 use tauri::Emitter;
@@ -86,10 +82,6 @@ pub fn run() {
             reset_config,
             load_config,
             save_config,
-            save_english_words,
-            merge_english_words,
-            read_english_words,
-            export_english_words,
             get_system_fonts,
             chewing_version,
         ])

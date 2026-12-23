@@ -70,5 +70,4 @@ export type Config = {
   chewing_tsf: ChewingTsfConfig;
   symbols_dat: string;
   swkb_dat: string;
-  english_words: string;
 };
