@@ -37,6 +37,7 @@ import { exit } from "@tauri-apps/plugin-process";
 import { listen } from "@tauri-apps/api/event";
 import { message, open, save } from "@tauri-apps/plugin-dialog";
 import KeybindingTab from "./KeybindingTab";
+import SyncTab from "./SyncTab";
 
 type FontFamilyName = {
   name: string;
@@ -382,6 +383,7 @@ function App() {
         <Tab value="keybind">自訂快捷鍵</Tab>
         <Tab value="4">特殊符號</Tab>
         <Tab value="5">快捷符號</Tab>
+        <Tab value="sync">同步</Tab>
         <Tab value="6">檢查更新</Tab>
       </TabList>
       {selectedTab === "1" && config && (
@@ -428,23 +430,27 @@ function App() {
       {selectedTab === "5" && config && (
         <Shortcut styles={styles} swkb_dat={swkb_dat} setSwkbDat={setSwkbDat} />
       )}
+      {selectedTab === "sync" && <SyncTab />}
       {selectedTab === "6" && config && (
         <Others config={config} styles={styles} setConfig={setConfig} />
       )}
       {selectedTab === "keybind" && config && (
         <KeybindingTab keybind={config.keybind} setKeybind={setKeybind} />
       )}
-      <div className={styles.action}>
-        <Button
-          onClick={() => {
-            save_config().then(() => exit(0));
-          }}
-        >
-          確定
-        </Button>
-        <Button onClick={() => exit(0)}>取消</Button>
-        <Button onClick={save_config}>套用</Button>
-      </div>
+      {/* 同步 acts right away and has nothing to save */}
+      {selectedTab !== "sync" && (
+        <div className={styles.action}>
+          <Button
+            onClick={() => {
+              save_config().then(() => exit(0));
+            }}
+          >
+            確定
+          </Button>
+          <Button onClick={() => exit(0)}>取消</Button>
+          <Button onClick={save_config}>套用</Button>
+        </div>
+      )}
     </form>
   );
 }
