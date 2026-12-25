@@ -30,7 +30,28 @@ export type SyncStatus = {
   auto_upload: boolean;
   /** Ready to show; empty when everything is on GitHub. */
   not_uploaded: string;
+  question: Question | null;
+  received: Received[];
 };
+
+/** Something the sync does not do without asking. Goes back to the backend as it came. */
+type Question =
+  | { kind: "deleted_here"; words: string[] }
+  | { kind: "deleted_elsewhere"; words: string[]; by: string }
+  | { kind: "shortcuts"; texts: string[]; by: string };
+
+/** What one sync brought from other computers. */
+type Received = {
+  at: number;
+  by: string;
+  added: string[];
+  deleted: string[];
+  more: number;
+  settings: number;
+};
+
+/** One upload on GitHub. */
+type Version = { id: string; at: string; what: string };
 
 /** Where setting up has got to. The backend works it out from what GitHub answers. */
 type Setup =
@@ -72,6 +93,27 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForegroundOnBrand,
   },
   waiting: { opacity: 0.5 },
+  asking: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: "8px",
+    border: `2px solid ${tokens.colorPaletteMarigoldBorderActive}`,
+  },
+  list: {
+    maxHeight: "120px",
+    overflowY: "auto",
+    overflowWrap: "anywhere",
+    padding: "8px",
+    backgroundColor: tokens.colorNeutralBackground3,
+    borderRadius: tokens.borderRadiusMedium,
+  },
+  item: {
+    display: "flex",
+    alignItems: "center",
+    gap: "16px",
+    padding: "8px 0",
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+  },
   code: {
     fontFamily: "monospace",
     fontSize: "28px",
@@ -94,6 +136,139 @@ function when(at: number): string {
 
 const fail = (e: unknown) =>
   message(String(e), { title: "錯誤", kind: "error" });
+
+/** Line breaks and the like would otherwise not be seen. */
+const visible = (text: string) =>
+  text.replace(/\r?\n/g, "⏎").replace(/[\p{Cc}\p{Cf}]/gu, "�");
+
+/** Chinese words come as `word,bopomofo`. */
+const plain = (words: string[]) =>
+  words.map((w) => visible(w.split(",")[0])).join("、");
+
+function Asking(props: {
+  question: Question;
+  busy: boolean;
+  onAnswer: (agree: boolean) => void;
+}) {
+  const styles = useStyles();
+  const { question } = props;
+  const [title, text, yes, no] = {
+    deleted_here: () => [
+      `這台一次少了 ${(question as { words: string[] }).words.length} 個字，是你刪的嗎？`,
+      "如果不是，可能是檔案壞了或被別的程式動過。回答之前先不同步，其他電腦不受影響。",
+      "是我刪的，照著同步",
+      "不是，拿回來",
+    ],
+    deleted_elsewhere: () => [
+      `「${(question as { by: string }).by}」刪掉了 ${(question as { words: string[] }).words.length} 個字，這台也要刪嗎？`,
+      "回答之前先不同步，這台的字都還在。選留著的話，其他電腦上也會補回來。",
+      "這台也刪",
+      "不要刪，都留著",
+    ],
+    shortcuts: () => [
+      `「${(question as { by: string }).by}」傳來會自動打字的快捷鍵，要用嗎？`,
+      "按下那個鍵，就會替你打出箭頭後面的文字。不是你自己設的就不要用。其他東西照常同步。",
+      "是我設的，這台也要用",
+      "不要，其他電腦也拿掉",
+    ],
+  }[question.kind]();
+  return (
+    <div className={mergeClasses(styles.card, styles.asking)}>
+      <Text weight="semibold">{title}</Text>
+      <div className={styles.list}>
+        {question.kind === "shortcuts"
+          ? question.texts.map((t, i) => <div key={i}>{visible(t)}</div>)
+          : plain(question.words)}
+      </div>
+      <Text>{text}</Text>
+      <div className={styles.row}>
+        <Button disabled={props.busy} onClick={() => props.onAnswer(true)}>
+          {yes}
+        </Button>
+        <Button disabled={props.busy} onClick={() => props.onAnswer(false)}>
+          {no}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ReceivedList(props: { received: Received[] }) {
+  const styles = useStyles();
+  if (props.received.length === 0) return null;
+  return (
+    <details>
+      <summary>最近從其他電腦收到的</summary>
+      {props.received.map((r, i) => (
+        <div key={i} className={styles.item}>
+          <div className={styles.grow}>
+            <Text className={styles.hint}>
+              {when(r.at)}，從「{r.by}」
+            </Text>
+            {r.added.length > 0 && <Text>多了：{plain(r.added)}</Text>}
+            {r.deleted.length > 0 && <Text>刪了：{plain(r.deleted)}</Text>}
+            {r.more > 0 && <Text>還有 {r.more} 個字沒列出來</Text>}
+            {r.settings > 0 && <Text>改了 {r.settings} 項設定</Text>}
+          </div>
+        </div>
+      ))}
+    </details>
+  );
+}
+
+function Versions(props: {
+  busy: boolean;
+  onRestore: (id: string) => void;
+  onBack: () => void;
+}) {
+  const styles = useStyles();
+  const [versions, setVersions] = React.useState<Version[]>();
+  React.useEffect(() => {
+    invoke("sync_versions")
+      .then((v) => setVersions(v as Version[]))
+      .catch(async (e) => {
+        await fail(e);
+        props.onBack();
+      });
+  }, []);
+
+  const restore = async (v: Version) => {
+    const sure = await confirm(
+      `設定和字庫都會變回 ${when(Date.parse(v.at))} 那時候的樣子，之後加的字會不見，其他電腦也會跟著變。\n\n還原之後想反悔，可以再回到這裡選還原前的那一次。`,
+      { title: "還原", okLabel: "還原", cancelLabel: "取消" },
+    );
+    if (sure) props.onRestore(v.id);
+  };
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.row}>
+        <Button disabled={props.busy} onClick={props.onBack}>
+          返回
+        </Button>
+        <Text weight="semibold">要回到哪一次？</Text>
+        {(props.busy || !versions) && <Spinner size="tiny" />}
+      </div>
+      <div>
+        {versions?.map((v, i) => (
+          <div key={v.id} className={styles.item}>
+            <div className={styles.grow}>
+              <Text>{when(Date.parse(v.at))}</Text>
+              <Text className={styles.hint}>{visible(v.what)}</Text>
+            </div>
+            {i === 0 ? (
+              <Text className={styles.hint}>現在</Text>
+            ) : (
+              <Button disabled={props.busy} onClick={() => restore(v)}>
+                還原到這次
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const STEPS = [
   { step: "login", title: "登入 GitHub" },
@@ -210,6 +385,7 @@ function SyncTab(props: { onSynced: () => void }) {
   const [status, setStatus] = React.useState<SyncStatus>();
   const [setup, setSetup] = React.useState<Setup>();
   const [busy, setBusy] = React.useState(false);
+  const [versions, setVersions] = React.useState(false);
 
   const reload = () =>
     invoke("sync_status")
@@ -361,18 +537,41 @@ function SyncTab(props: { onSynced: () => void }) {
       </div>
     );
 
+  if (versions)
+    return (
+      <Versions
+        busy={busy}
+        onBack={() => setVersions(false)}
+        onRestore={async (id) => {
+          await run("sync_restore", { id });
+          setVersions(false);
+        }}
+      />
+    );
+
+  const { question } = status;
+  const paused = question !== null && question.kind !== "shortcuts";
   return (
     <div className={styles.page}>
+      {question && (
+        <Asking
+          question={question}
+          busy={busy}
+          onAnswer={(agree) => run("sync_answer", { question, agree })}
+        />
+      )}
       <div className={styles.card}>
         <div className={styles.grow}>
           <Text weight="semibold">
-            {status.error ? (
+            {paused ? (
+              "先暫停同步"
+            ) : status.error ? (
               <span className={styles.error}>沒有同步成功</span>
             ) : (
               <span className={styles.ok}>✓ 同步中</span>
             )}
           </Text>
-          {status.error && <Text>{status.error}</Text>}
+          {status.error && !paused && <Text>{status.error}</Text>}
           <Text>
             上次同步：
             {status.last_sync
@@ -428,8 +627,12 @@ function SyncTab(props: { onSynced: () => void }) {
           }
         />
       </div>
+      <ReceivedList received={status.received} />
       <SyncedThings />
-      <div>
+      <div className={styles.row}>
+        <Button disabled={busy} onClick={() => setVersions(true)}>
+          還原到之前...
+        </Button>
         <Button disabled={busy} onClick={unbind}>
           解除綁定
         </Button>

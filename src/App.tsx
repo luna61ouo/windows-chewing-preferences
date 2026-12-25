@@ -249,6 +249,13 @@ function App() {
     setSymbolsDat(text(before?.symbols_dat, now.symbols_dat));
     setSwkbDat(text(before?.swkb_dat, now.swkb_dat));
   };
+  // Opened by the sync in the background, which has something to ask.
+  useEffect(() => {
+    invoke("sync_page_first").then((first) => {
+      if (first === true) setSelectedTab("sync");
+    });
+  }, []);
+
   const reload = () =>
     invoke("load_config")
       .then((value) => show(value as Config))

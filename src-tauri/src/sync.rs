@@ -6,7 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use chewing_tip_core::sync::setup::{Setup, Step};
-use chewing_tip_core::sync::{self, Asked, Status, Syncer};
+use chewing_tip_core::sync::{self, Asked, Question, Status, Syncer, Version};
 use tauri::State;
 
 /// The set-up in progress, if there is one.
@@ -19,6 +19,9 @@ impl Binding {
     }
 }
 
+/// Argument that opens the window on the 同步 page.
+const SHOW: &str = "--sync-page";
+
 /// Handles the arguments Windows starts us with to sync; `true`: nothing else to do.
 pub(crate) fn ran_in_background() -> bool {
     let settle = match std::env::args().nth(1).as_deref() {
@@ -28,10 +31,24 @@ pub(crate) fn ran_in_background() -> bool {
         _ => return false,
     };
     if let Ok(syncer) = Syncer::on_this_computer() {
-        syncer.run_quietly(settle);
+        if syncer.run_quietly(settle) {
+            show_question();
+        }
         stay_in_background(&syncer);
     }
     true
+}
+
+/// In a program of its own: Windows ends the hourly task after a while, window and all.
+fn show_question() {
+    if let Ok(program) = std::env::current_exe() {
+        let _ = std::process::Command::new(program).arg(SHOW).spawn();
+    }
+}
+
+#[tauri::command]
+pub(crate) fn sync_page_first() -> bool {
+    std::env::args().nth(1).as_deref() == Some(SHOW)
 }
 
 fn text(e: impl ToString) -> String {
@@ -136,6 +153,24 @@ pub(crate) fn sync_open_page(binding: State<'_, Binding>, place: bool) -> Result
 #[tauri::command(async)]
 pub(crate) fn sync_now() -> Result<(), String> {
     Syncer::on_this_computer()?.run(Asked::ByUser).map_err(text)
+}
+
+/// `question`: the one the user saw; nothing happens if another has taken its place.
+#[tauri::command(async)]
+pub(crate) fn sync_answer(question: Question, agree: bool) -> Result<(), String> {
+    Syncer::on_this_computer()?
+        .answer(&question, agree)
+        .map_err(text)
+}
+
+#[tauri::command(async)]
+pub(crate) fn sync_versions() -> Result<Vec<Version>, String> {
+    Syncer::on_this_computer()?.versions().map_err(text)
+}
+
+#[tauri::command(async)]
+pub(crate) fn sync_restore(id: String) -> Result<(), String> {
+    Syncer::on_this_computer()?.restore(&id).map_err(text)
 }
 
 #[tauri::command(async)]

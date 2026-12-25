@@ -22,7 +22,7 @@ path = "src/main.rs"
 chewing = "0.14.0-rc.3"
 # Built against the fork that adds enable_mixed_input / ms_style_symbols / exp_*, so saving
 # the preferences keeps those keys instead of dropping them.
-chewing_tip_core = { git = "https://github.com/luna61ouo/windows-chewing-tsf", rev = "8cf20be4e72d1b70615f5f013dbc70af8e2c5f07" }
+chewing_tip_core = { git = "https://github.com/luna61ouo/windows-chewing-tsf", rev = "b1798492bb4c6115898d80a9d5da75acaf106385" }
 log = "0.4"
 scoped-error = "0.1.4"
 serde = { version = "1", features = ["derive"] }
