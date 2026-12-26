@@ -48,7 +48,10 @@ fn show_question() {
 
 #[tauri::command]
 pub(crate) fn sync_page_first() -> bool {
-    std::env::args().nth(1).as_deref() == Some(SHOW)
+    // The address comes from the menu of the input method.
+    std::env::args().nth(1).is_some_and(|arg| {
+        [SHOW, "luna-ime-preferences://sync", "luna-ime-preferences://sync/"].contains(&arg.as_str())
+    })
 }
 
 fn text(e: impl ToString) -> String {
